@@ -1,5 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
+import 'socket_service.dart';
+
 
 class SocketService {
   ServerSocket? _server;
@@ -23,8 +25,10 @@ class SocketService {
       _client = client;
 
       // Karşı taraftan gelen mesajları dinle.
-      client.listen((data) {
-        final message = utf8.decode(data);
+      client.transform(utf8.decoder)
+        .transform(const LineSplitter()) //  buraya tekrar bak 
+        .listen((String data) {
+        final message = (data);
 
         print('Mesaj alındı: $message');
 
