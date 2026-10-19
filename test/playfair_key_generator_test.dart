@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_application_1/crypto/playfair_cipher.dart';
 import 'package:flutter_application_1/crypto/playfair_key_generator.dart';
 
 void main() {
@@ -104,6 +105,48 @@ void main() {
 
     test('playfairKeyFromString throws on invalid length input', () {
       expect(() => playfairKeyFromString('TOO_SHORT'), throwsArgumentError);
+    });
+  });
+
+  group('playfairKeyFromPassphrase', () {
+    test('aynı parola her zaman aynı anahtarı üretir', () {
+      expect(
+        playfairKeyFromPassphrase('TRAKYA'),
+        equals(playfairKeyFromPassphrase('TRAKYA')),
+      );
+    });
+
+    test('üretilen anahtar geçerlidir ve alfabenin tamamını içerir', () {
+      final key = playfairKeyFromPassphrase('TRAKYA');
+
+      expect(PlayfairKeyGenerator().isValidKey(key), isTrue);
+    });
+
+    test('parolanın harfleri tekrarsız olarak karenin başına yazılır', () {
+      final key = playfairKeyFromPassphrase('TRAKYAA');
+      final flattened = key.expand((row) => row).toList();
+
+      expect(flattened.take(5).toList(), equals(['T', 'R', 'A', 'K', 'Y']));
+    });
+
+    test('küçük harf ve Türkçe i/ı normalizasyonu uygulanır', () {
+      expect(
+        playfairKeyFromPassphrase('ıi'),
+        equals(playfairKeyFromPassphrase('Iİ')),
+      );
+    });
+
+    test('alfabe dışı karakter reddedilir', () {
+      expect(() => playfairKeyFromPassphrase('QWX'), throwsArgumentError);
+    });
+
+    test('aynı parolayla iki farklı cihaz aynı metni çözebilir', () {
+      final sender = PlayfairCipher(playfairKeyFromPassphrase('TRAKYA'));
+      final receiver = PlayfairCipher(playfairKeyFromPassphrase('TRAKYA'));
+
+      final encrypted = sender.encrypt('MERHABA');
+
+      expect(receiver.decrypt(encrypted), startsWith('MERHABA'));
     });
   });
 }

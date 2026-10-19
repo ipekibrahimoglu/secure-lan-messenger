@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../network/socket_service.dart';
+import '../crypto/playfair_key_generator.dart';
 import 'chat_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -11,53 +11,55 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _usernameController = TextEditingController();
-  final _ipController = TextEditingController(text: '127.0.0.1'); // veya yerel ağ IP'si
-  final _keyController = TextEditingController(text: 'TRAKYA');
-  bool _isLoading = false;
+  final _ipController = TextEditingController(text: '127.0.0.1');
+  final _passphraseController = TextEditingController(text: 'TRAKYA');
 
-  void _girisYap() async {
+  // true: bu cihaz sunucu olur; false: verilen IP'deki sunucuya bağlanır.
+  bool _isHost = false;
+
+  void _girisYap() {
     final username = _usernameController.text.trim();
     final ip = _ipController.text.trim();
-    final key = _keyController.text.trim();
+    final passphrase = _passphraseController.text.trim();
 
-    if (username.isEmpty || ip.isEmpty || key.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lütfen tüm alanları doldurun!')),
-      );
+    if (username.isEmpty || passphrase.isEmpty || (!_isHost && ip.isEmpty)) {
+      _showMessage('Lütfen tüm alanları doldurun!');
       return;
     }
 
-    setState(() => _isLoading = true);
-
+    // Parolanın Playfair alfabesinde olduğunu sohbete geçmeden kontrol et.
     try {
-      final socketService = SocketService();
-      
-      // Sunucuya bağlan ve 'hello' paketini fırlat
-      await socketService.connect(
-        ipAddress: ip,
-        port: 4040,
-        username: username,
-      );
-
-      if (!mounted) return;
-
-      // Bağlantı başarılı ise Sohbet Ekranına geç
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => ChatScreen(
-            username: username,
-            secretKey: key,
-            socketService: socketService,
-          ),
-        ),
-      );
-    } catch (e) {
-      setState(() => _isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Bağlantı hatası: $e')),
-      );
+      playfairKeyFromPassphrase(passphrase);
+    } on ArgumentError catch (error) {
+      _showMessage(error.message.toString());
+      return;
     }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChatScreen(
+          username: username,
+          passphrase: passphrase,
+          isHost: _isHost,
+          peerAddress: _isHost ? null : ip,
+        ),
+      ),
+    );
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _usernameController.dispose();
+    _ipController.dispose();
+    _passphraseController.dispose();
+    super.dispose();
   }
 
   @override
@@ -79,30 +81,40 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            TextField(
-              controller: _ipController,
-              decoration: const InputDecoration(
-                labelText: 'Sunucu IP Adresi',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.lan),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Sunucu ol'),
+              subtitle: const Text(
+                'Açıksa bu cihaz bağlantıyı bekler; kapalıysa IP adresindeki sunucuya bağlanır.',
               ),
+              value: _isHost,
+              onChanged: (value) => setState(() => _isHost = value),
             ),
+            if (!_isHost) ...[
+              const SizedBox(height: 8),
+              TextField(
+                controller: _ipController,
+                decoration: const InputDecoration(
+                  labelText: 'Sunucu IP Adresi',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.lan),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
-              controller: _keyController,
+              controller: _passphraseController,
               decoration: const InputDecoration(
-                labelText: 'Playfair Anahtarı',
+                labelText: 'Ortak Parola (Playfair anahtarı)',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.key),
               ),
             ),
             const SizedBox(height: 24),
             ElevatedButton(
-              onPressed: _isLoading ? null : _girisYap,
+              onPressed: _girisYap,
               style: ElevatedButton.styleFrom(padding: const EdgeInsets.all(16)),
-              child: _isLoading
-                  ? const CircularProgressIndicator(color: Colors.white)
-                  : const Text('Ağa Katıl ("Ben Geldim")', style: TextStyle(fontSize: 16)),
+              child: const Text('Sohbete Katıl', style: TextStyle(fontSize: 16)),
             ),
           ],
         ),

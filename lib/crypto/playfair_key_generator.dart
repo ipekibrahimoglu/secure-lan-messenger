@@ -56,12 +56,44 @@ class PlayfairKeyGenerator {
     for (var row = 0; row < grid.length; row++) {
       for (var col = 0; col < grid[row].length; col++) {
         if (grid[row][col] == upper) {
-          return Point<int>(row, col);
+          return Point<int>(row, col);// Point<> dart:math e ait bir yapı
         }
       }
     }
     return null;
   }
+}
+
+/// Şifreleme öncesi metni normalleştirir: Türkçe i/ı dönüşümü yapılır ve metin büyük harfe çevrilir.
+String normalizePlayfairText(String text) {
+  return text.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
+}
+
+/// Verilen parolayla tekrarlanabilir bir anahtar karesi üretir (Playfair anahtar kelime yöntemi).
+/// Parolanın harfleri tekrarsız ve sırasıyla karenin başına yazılır, kalan karakterler alfabe sırasıyla doldurulur.
+/// Aynı parola her zaman aynı kareyi verir; böylece iki cihaz aynı parolayla aynı anahtara ulaşır.
+List<List<String>> playfairKeyFromPassphrase(String passphrase) {
+  final order = <String>[];
+
+  for (final char in normalizePlayfairText(passphrase).split('')) {
+    if (!playfairAlphabet.contains(char)) {
+      throw ArgumentError('Parolada desteklenmeyen karakter: "$char"');
+    }
+    if (!order.contains(char)) {
+      order.add(char);
+    }
+  }
+
+  for (final char in playfairAlphabet) {
+    if (!order.contains(char)) {
+      order.add(char);
+    }
+  }
+
+  return List.generate(
+    kGridSize,
+    (row) => order.sublist(row * kGridSize, (row + 1) * kGridSize),
+  );
 }
 
 /// Üretilen anahtar karesini saklama/aktarma amacıyla, ayraç kullanmadan (çünkü ayraç karakterleri de alfabede yer alabilir) satır satır düz metne çevirir.

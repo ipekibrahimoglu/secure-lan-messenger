@@ -27,7 +27,7 @@ class PlayfairCipher {
     final text = _prepareText(plainText);
     final pairs = _createPairs(text);
 
-    final result = StringBuffer();
+    final result = StringBuffer(); // Bellek performansını artırmak için metin parçalarını gereksiz String nesnesi üretmeden StringBuffer içinde toplar ve aralarına boşluk ekleyerek tek seferde birleştirir.
 
     for (final pair in pairs) {
       result.write(_transformPair(pair[0], pair[1], decrypt: false));
@@ -77,9 +77,7 @@ class PlayfairCipher {
   }
 
   // Türkçe i / ı dönüşümünü doğru yapar.
-  String _normalizeTurkish(String text) {
-    return text.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
-  }
+  String _normalizeTurkish(String text) => normalizePlayfairText(text);
 
   // ---------------------------------------------------------
   // İKİLİ GRUPLAR OLUŞTURMA
@@ -157,7 +155,7 @@ class PlayfairCipher {
 
       final newSecondColumn = (secondColumn + shift + kGridSize) % kGridSize;
 
-      return key[firstRow][newFirstColumn] + key[secondRow][newSecondColumn];
+      return key[firstRow][newFirstColumn] + key[secondRow][newSecondColumn]; //String concatenation yapılır
     }
 
     // 2) Aynı sütun
