@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import '../crypto/playfair_cipher.dart';
 import '../crypto/playfair_key_generator.dart';
-import '../network/socket_service.dart';
+import '../network/chat_host.dart';
+import '../network/chat_transport.dart';
+import '../network/ws_client.dart';
 
 // Sunucu ve istemci aynı portu kullanır.
 const int _chatPort = 5050;
@@ -45,7 +47,8 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _controller = TextEditingController();
 
   late final PlayfairCipher _cipher;
-  late final SocketService _socket;
+  // Sunucu ya da istemci; bağlantı kurulunca atanır.
+  ChatTransport? _transport;
 
   final List<_ChatEntry> _entries = [];
 
@@ -58,7 +61,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
     // Parola giriş ekranında doğrulandığı için burada hata beklenmez.
     _cipher = PlayfairCipher(playfairKeyFromPassphrase(widget.passphrase));
-    _socket = SocketService(onConnectionChanged: _onConnectionChanged);
 
     _startConnection();
   }
@@ -66,14 +68,19 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _startConnection() async {
     try {
       if (widget.isHost) {
-        await _socket.startServer(
+        final host = ChatHost(onConnectionChanged: _onConnectionChanged);
+        _transport = host;
+        await host.start(
           port: _chatPort,
           onMessage: _onMessageReceived,
+          webRoot: 'build/web',
         );
         _setStatus('Karşı tarafın bağlanması bekleniyor (port $_chatPort)...');
       } else {
-        await _socket.connect(
-          ipAddress: widget.peerAddress!,
+        final client = ChatClient(onConnectionChanged: _onConnectionChanged);
+        _transport = client;
+        await client.connect(
+          host: widget.peerAddress!,
           port: _chatPort,
           onMessage: _onMessageReceived,
         );
@@ -120,7 +127,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     try {
       final encrypted = _cipher.encrypt(text);
-      _socket.sendMessage(encrypted);
+      _transport?.sendMessage(encrypted);
 
       setState(() {
         _entries.add(_ChatEntry(mine: true, encrypted: encrypted, plain: text));
@@ -136,7 +143,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     _controller.dispose();
-    _socket.close();
+    _transport?.close();
     super.dispose();
   }
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../crypto/playfair_key_generator.dart';
 import 'chat_screen.dart';
@@ -81,15 +82,17 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Sunucu ol'),
-              subtitle: const Text(
-                'Açıksa bu cihaz bağlantıyı bekler; kapalıysa IP adresindeki sunucuya bağlanır.',
+            // Tarayıcı sunucu olamaz; "Sunucu ol" yalnızca masaüstünde gösterilir.
+            if (!kIsWeb)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Sunucu ol'),
+                subtitle: const Text(
+                  'Açıksa bu cihaz bağlantıyı bekler; kapalıysa IP adresindeki sunucuya bağlanır.',
+                ),
+                value: _isHost,
+                onChanged: (value) => setState(() => _isHost = value),
               ),
-              value: _isHost,
-              onChanged: (value) => setState(() => _isHost = value),
-            ),
             if (!_isHost) ...[
               const SizedBox(height: 8),
               TextField(

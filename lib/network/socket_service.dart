@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
 
+/// Sunucuya aynı anda bağlanabilecek en fazla istemci sayısı.
+const int kMaxClients = 2;
+
 /// TCP üzerinden satır tabanlı mesajlaşma sağlar.
 ///
 /// Aynı sınıf hem sunucu ([startServer]) hem istemci ([connect]) olarak
 /// kullanılabilir. Her mesaj tek satır olarak gönderilir ve alıcı tarafta
-/// satır satır okunur.
+/// satır satır okunur. Sunucu, bir istemciden gelen mesajı diğer istemciye
+/// iletir (aktarma).
 class SocketService {
   SocketService({this.onConnectionChanged});
 
@@ -32,8 +36,15 @@ class SocketService {
     print('Sunucu başlatıldı: ${_server!.address.address}:$port');
 
     _server!.listen((Socket client) {
+      // Sınır dolduysa yeni istemciyi kabul etmeden kapat.
+      if (_sockets.length >= kMaxClients) {
+        print('Bağlantı reddedildi (en fazla $kMaxClients istemci): ${client.remoteAddress.address}');
+        client.destroy();
+        return;
+      }
+
       print('Bir cihaz bağlandı: ${client.remoteAddress.address}');
-      _attach(client, onMessage);
+      _attach(client, onMessage, relay: true);
     });
   }
 
@@ -54,7 +65,12 @@ class SocketService {
   }
 
   // Soketi listeye ekler ve gelen satırları onMessage'a iletir.
-  void _attach(Socket socket, void Function(String message) onMessage) {
+  // relay true ise (sunucu tarafı), gelen mesaj diğer istemcilere de iletilir.
+  void _attach(
+    Socket socket,
+    void Function(String message) onMessage, {
+    bool relay = false,
+  }) {
     socket.setOption(SocketOption.tcpNoDelay, true);
     _sockets.add(socket);
     onConnectionChanged?.call(_sockets.length);
@@ -67,6 +83,7 @@ class SocketService {
           (String data) {
             print('Mesaj alındı: $data');
             onMessage(data);
+            if (relay) _relayFrom(socket, data);
           },
           onError: (Object error) {
             print('Bağlantı hatası: $error');
@@ -88,6 +105,17 @@ class SocketService {
         _remove(socket);
       },
     );
+  }
+
+  // Bir istemciden gelen mesajı, gönderen hariç diğer bağlı istemcilere yazar.
+  void _relayFrom(Socket sender, String message) {
+    for (final socket in List<Socket>.of(_sockets)) {
+      if (socket != sender) {
+        socket.writeln(message);
+      }
+    }
+
+    print('Mesaj aktarıldı: $message');
   }
 
   void _remove(Socket socket) {
