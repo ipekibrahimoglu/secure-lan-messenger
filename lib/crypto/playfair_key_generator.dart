@@ -56,7 +56,7 @@ class PlayfairKeyGenerator {
     for (var row = 0; row < grid.length; row++) {
       for (var col = 0; col < grid[row].length; col++) {
         if (grid[row][col] == upper) {
-          return Point<int>(row, col);// Point<> dart:math e ait bir yapı
+          return Point<int>(row, col);// Point<> dart:math'e ait bir yapı
         }
       }
     }
