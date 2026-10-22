@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'chat_transport.dart';
@@ -16,13 +18,22 @@ class ChatClient implements ChatTransport {
   bool get isConnected => _connected;
 
   /// Sunucudaki /ws adresine bağlanır.
+  ///
+  /// [timeout] içinde bağlantı kurulamazsa [TimeoutException] fırlatır.
   Future<void> connect({
     required String host,
     required int port,
     required void Function(String message) onMessage,
+    Duration timeout = const Duration(seconds: 10),
   }) async {
     final channel = WebSocketChannel.connect(Uri.parse('ws://$host:$port/ws'));
-    await channel.ready;
+    try {
+      await channel.ready.timeout(timeout);
+    } catch (_) {
+      // Yarım kalan bağlantı denemesini kapat, hatayı ekrana bırak.
+      unawaited(channel.sink.close().catchError((_) {}));
+      rethrow;
+    }
 
     _channel = channel;
     _connected = true;

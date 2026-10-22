@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../crypto/playfair_cipher.dart';
 import '../crypto/playfair_key_generator.dart';
 import '../network/chat_host.dart';
 import '../network/chat_transport.dart';
 import '../network/ws_client.dart';
+import 'login_screen.dart';
 
 // Sunucu ve istemci aynı portu kullanır.
 const int _chatPort = 5050;
@@ -55,6 +58,9 @@ class _ChatScreenState extends State<ChatScreen> {
   String _status = 'Bağlanıyor...';
   bool _connected = false;
 
+  // Bağlantı kurulamadıysa ya da koptuysa "Giriş ekranına dön" butonu gösterilir.
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
@@ -85,9 +91,29 @@ class _ChatScreenState extends State<ChatScreen> {
           onMessage: _onMessageReceived,
         );
       }
+    } on TimeoutException {
+      _setFailed(
+        'Sunucu bulunamadı (${widget.peerAddress}:$_chatPort). '
+        'Sunucunun açık olduğunu ve IP adresinin doğru olduğunu kontrol edin.',
+      );
     } catch (error) {
-      _setStatus('Bağlantı hatası: $error');
+      _setFailed('Bağlantı hatası: $error');
     }
+  }
+
+  void _setFailed(String status) {
+    if (!mounted) return;
+    setState(() {
+      _status = status;
+      _failed = true;
+    });
+  }
+
+  void _backToLogin() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => const LoginScreen()),
+    );
   }
 
   void _onConnectionChanged(int connectionCount) {
@@ -98,6 +124,8 @@ class _ChatScreenState extends State<ChatScreen> {
       _status = _connected
           ? 'Bağlı ($connectionCount karşı taraf)'
           : 'Bağlantı kesildi';
+      // İstemci sunucuyu kaybederse geri dönüş butonunu göster.
+      _failed = !_connected && !widget.isHost;
     });
   }
 
@@ -190,7 +218,23 @@ class _ChatScreenState extends State<ChatScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_status),
+            Text(
+              _status,
+              style: _failed
+                  ? TextStyle(color: Theme.of(context).colorScheme.error)
+                  : null,
+            ),
+            if (_failed) ...[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: _backToLogin,
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('Giriş ekranına dön'),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
 
             Expanded(
