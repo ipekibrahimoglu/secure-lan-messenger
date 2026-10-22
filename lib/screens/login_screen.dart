@@ -18,6 +18,9 @@ class _LoginScreenState extends State<LoginScreen> {
   // true: bu cihaz sunucu olur; false: verilen IP'deki sunucuya bağlanır.
   bool _isHost = false;
 
+  // Parola alanı varsayılan olarak gizli; göz ikonuyla gösterilir.
+  bool _passphraseHidden = true;
+
   void _girisYap() {
     final username = _usernameController.text.trim();
     final ip = _ipController.text.trim();
@@ -107,10 +110,21 @@ class _LoginScreenState extends State<LoginScreen> {
             const SizedBox(height: 16),
             TextField(
               controller: _passphraseController,
-              decoration: const InputDecoration(
+              obscureText: _passphraseHidden,
+              autocorrect: false,
+              enableSuggestions: false,
+              decoration: InputDecoration(
                 labelText: 'Ortak Parola (Playfair anahtarı)',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.key),
+                border: const OutlineInputBorder(),
+                prefixIcon: const Icon(Icons.key),
+                suffixIcon: IconButton(
+                  tooltip: _passphraseHidden ? 'Parolayı göster' : 'Parolayı gizle',
+                  icon: Icon(
+                    _passphraseHidden ? Icons.visibility : Icons.visibility_off,
+                  ),
+                  onPressed: () =>
+                      setState(() => _passphraseHidden = !_passphraseHidden),
+                ),
               ),
             ),
             const SizedBox(height: 24),
