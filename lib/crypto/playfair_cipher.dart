@@ -11,9 +11,18 @@ class PlayfairCipher {
 
   final PlayfairKeyGenerator _keyGenerator = PlayfairKeyGenerator();
 
-  // Dolgu karakterleri
+  // Dolgu karakteri: aynı harf çiftleri arasına ve son tek harfin yanına eklenir.
+  // Çözmede bu karakterler atılır.
   static const String filler = 'Ğ';
-  static const String alternateFiller = ';';
+
+  // Kaçış karakteri: metinde gerçekten geçen ';' ve 'Ğ' karakterleri bu işaretle kodlanır.
+  static const String escapeChar = ';';
+
+  // ';' karakterinin kodu (kaçış karakterinin ardından gelir).
+  static const String escapedSemicolon = '.';
+
+  // 'Ğ' karakterinin kodu (kaçış karakterinin ardından gelir).
+  static const String escapedFiller = ',';
 
   // ---------------------------------------------------------
   // ŞİFRELEME
@@ -25,7 +34,7 @@ class PlayfairCipher {
     }
 
     final text = _prepareText(plainText);
-    final pairs = _createPairs(text);
+    final pairs = _createPairs(_escape(text));
 
     final result = StringBuffer(); // Bellek performansını artırmak için metin parçalarını gereksiz String nesnesi üretmeden StringBuffer içinde toplar ve aralarına boşluk ekleyerek tek seferde birleştirir.
 
@@ -57,7 +66,7 @@ class PlayfairCipher {
       result.write(_transformPair(text[i], text[i + 1], decrypt: true));
     }
 
-    return result.toString();
+    return _unescape(result.toString());
   }
 
   // ---------------------------------------------------------
@@ -94,7 +103,7 @@ class PlayfairCipher {
 
       // Son karakter tek kaldıysa dolgu ekle.
       if (index + 1 >= chars.length) {
-        pairs.add([first, _getFiller(first)]);
+        pairs.add([first, filler]);
 
         index++;
         continue;
@@ -105,7 +114,7 @@ class PlayfairCipher {
       // Aynı iki karakter yan yanaysa
       // araya dolgu karakteri ekle.
       if (first == second) {
-        pairs.add([first, _getFiller(first)]);
+        pairs.add([first, filler]);
 
         index++;
       } else {
@@ -118,12 +127,63 @@ class PlayfairCipher {
     return pairs;
   }
 
-  String _getFiller(String character) {
-    if (character == filler) {
-      return alternateFiller;
+  // ---------------------------------------------------------
+  // KAÇIŞ (ESCAPE) İŞLEMLERİ
+  // ---------------------------------------------------------
+
+  // Metindeki ';' ve 'Ğ' karakterlerini, dolgu ile karışmayacak şekilde kodlar.
+  // ';' -> ';.'  ve  'Ğ' -> ';,'
+  // Böylece çözmede dolgu 'Ğ' ile gerçek 'Ğ' ayırt edilebilir.
+  String _escape(String text) {
+    final buffer = StringBuffer();
+
+    for (final char in text.split('')) {
+      if (char == escapeChar) {
+        buffer.write('$escapeChar$escapedSemicolon');
+      } else if (char == filler) {
+        buffer.write('$escapeChar$escapedFiller');
+      } else {
+        buffer.write(char);
+      }
     }
 
-    return filler;
+    return buffer.toString();
+  }
+
+  // _escape'in tersi: dolguları atar, kaçış dizilerini gerçek karaktere çevirir.
+  String _unescape(String text) {
+    final buffer = StringBuffer();
+    var index = 0;
+
+    while (index < text.length) {
+      final char = text[index];
+
+      if (char == filler) {
+        // Dolgu: atlanır.
+        index++;
+      } else if (char == escapeChar) {
+        if (index + 1 >= text.length) {
+          throw ArgumentError('Şifreli metin yarım bir kaçış dizisiyle bitiyor.');
+        }
+
+        final code = text[index + 1];
+
+        if (code == escapedSemicolon) {
+          buffer.write(escapeChar);
+        } else if (code == escapedFiller) {
+          buffer.write(filler);
+        } else {
+          throw ArgumentError('Geçersiz kaçış dizisi: "$char$code"');
+        }
+
+        index += 2;
+      } else {
+        buffer.write(char);
+        index++;
+      }
+    }
+
+    return buffer.toString();
   }
 
   // ---------------------------------------------------------
