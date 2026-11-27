@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../crypto/playfair_cipher.dart';
 import '../crypto/playfair_key_generator.dart';
 import '../network/chat_host.dart';
 import '../network/chat_transport.dart';
 import '../network/ws_client.dart';
-
-// Sunucu ve istemci aynı portu kullanır.
-const int _chatPort = 5050;
+import '../network/network_config.dart';
 
 // Ekranda gösterilen tek bir mesaj (gönderilen ya da alınan).
 class _ChatEntry {
@@ -28,7 +27,10 @@ class ChatScreen extends StatefulWidget {
     required this.passphrase,
     required this.isHost,
     this.peerAddress,
-  }) : assert(isHost || peerAddress != null, 'İstemci modunda sunucu adresi gerekir.');
+  }) : assert(
+         isHost || peerAddress != null,
+         'İstemci modunda sunucu adresi gerekir.',
+       );
 
   final String username;
   final String passphrase;
@@ -71,17 +73,19 @@ class _ChatScreenState extends State<ChatScreen> {
         final host = ChatHost(onConnectionChanged: _onConnectionChanged);
         _transport = host;
         await host.start(
-          port: _chatPort,
+          port: kDefaultPort,
           onMessage: _onMessageReceived,
           webRoot: 'build/web',
         );
-        _setStatus('Karşı tarafın bağlanması bekleniyor (port $_chatPort)...');
+        _setStatus(
+          'Karşı tarafın bağlanması bekleniyor (port $kDefaultPort)...',
+        );
       } else {
         final client = ChatClient(onConnectionChanged: _onConnectionChanged);
         _transport = client;
         await client.connect(
           host: widget.peerAddress!,
-          port: _chatPort,
+          port: kDefaultPort,
           onMessage: _onMessageReceived,
         );
       }
@@ -134,9 +138,8 @@ class _ChatScreenState extends State<ChatScreen> {
         _controller.clear();
       });
     } catch (error) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Mesaj gönderilemedi: $error')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Mesaj gönderilemedi: $error')));
     }
   }
 
@@ -182,9 +185,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Şifreli Mesajlaşma - ${widget.username}'),
-      ),
+      appBar: AppBar(title: Text('Şifreli Mesajlaşma - ${widget.username}')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

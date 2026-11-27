@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'chat_transport.dart';
-import 'socket_service.dart' show kMaxClients;
+import 'network_config.dart';
 
 /// WebSocket sunucusu. Hem web arayüzünü dosya olarak sunar hem de
 /// /ws yolunda gelen istemcileri kabul edip mesajları aktarır.
@@ -16,6 +16,8 @@ class ChatHost implements ChatTransport {
   HttpServer? _server;
   final List<WebSocket> _clients = [];
 
+  int? get boundPort => _server?.port;
+
   @override
   bool get isConnected => _clients.isNotEmpty;
 
@@ -29,7 +31,9 @@ class ChatHost implements ChatTransport {
     print('Sunucu başlatıldı: ${InternetAddress.anyIPv4.address}:$port');
 
     _server!.listen((HttpRequest request) async {
-      if (request.uri.path == '/ws' && WebSocketTransformer.isUpgradeRequest(request)) {
+      print('Gelen istek: ${request.method} ${request.uri}');
+      if (request.uri.path == '/ws' &&
+          WebSocketTransformer.isUpgradeRequest(request)) {
         await _acceptClient(request, onMessage);
       } else if (webRoot != null) {
         await _serveFile(request, webRoot);
@@ -103,7 +107,9 @@ class ChatHost implements ChatTransport {
 
   // Web derlemesindeki dosyaları (html, js, css vb.) HTTP ile sunar.
   Future<void> _serveFile(HttpRequest request, String webRoot) async {
-    final relative = request.uri.path == '/' ? 'index.html' : request.uri.path.substring(1);
+    final relative = request.uri.path == '/'
+        ? 'index.html'
+        : request.uri.path.substring(1);
     final file = File('$webRoot/$relative');
 
     // Klasör dışına çıkan yolları (..) reddet.
@@ -113,7 +119,9 @@ class ChatHost implements ChatTransport {
       return;
     }
 
-    request.response.headers.contentType = ContentType.parse(_mimeType(relative));
+    request.response.headers.contentType = ContentType.parse(
+      _mimeType(relative),
+    );
     await request.response.addStream(file.openRead());
     await request.response.close();
   }

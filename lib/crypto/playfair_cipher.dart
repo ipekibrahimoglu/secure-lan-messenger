@@ -11,12 +11,6 @@ class PlayfairCipher {
 
   final PlayfairKeyGenerator _keyGenerator = PlayfairKeyGenerator();
 
-<<<<<<< HEAD
-  // Dolgu karakterleri
-  static const String filler = 'Ğ';
-  static const String alternateFiller = ';';
-
-=======
   // Dolgu karakteri: aynı harf çiftleri arasına ve son tek harfin yanına eklenir.
   // Çözmede bu karakterler atılır.
   static const String filler = 'Ğ';
@@ -30,7 +24,6 @@ class PlayfairCipher {
   // 'Ğ' karakterinin kodu (kaçış karakterinin ardından gelir).
   static const String escapedFiller = ',';
 
->>>>>>> origin/main
   // ---------------------------------------------------------
   // ŞİFRELEME
   // ---------------------------------------------------------
@@ -41,15 +34,9 @@ class PlayfairCipher {
     }
 
     final text = _prepareText(plainText);
-<<<<<<< HEAD
-    final pairs = _createPairs(text);
-
-    final result = StringBuffer();
-=======
     final pairs = _createPairs(_escape(text));
 
     final result = StringBuffer(); // Bellek performansını artırmak için metin parçalarını gereksiz String nesnesi üretmeden StringBuffer içinde toplar ve aralarına boşluk ekleyerek tek seferde birleştirir.
->>>>>>> origin/main
 
     for (final pair in pairs) {
       result.write(_transformPair(pair[0], pair[1], decrypt: false));
@@ -79,11 +66,7 @@ class PlayfairCipher {
       result.write(_transformPair(text[i], text[i + 1], decrypt: true));
     }
 
-<<<<<<< HEAD
-    return result.toString();
-=======
     return _unescape(result.toString());
->>>>>>> origin/main
   }
 
   // ---------------------------------------------------------
@@ -103,13 +86,7 @@ class PlayfairCipher {
   }
 
   // Türkçe i / ı dönüşümünü doğru yapar.
-<<<<<<< HEAD
-  String _normalizeTurkish(String text) {
-    return text.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
-  }
-=======
   String _normalizeTurkish(String text) => normalizePlayfairText(text);
->>>>>>> origin/main
 
   // ---------------------------------------------------------
   // İKİLİ GRUPLAR OLUŞTURMA
@@ -150,57 +127,6 @@ class PlayfairCipher {
     return pairs;
   }
 
-<<<<<<< HEAD
-  String _getFiller(String character) {
-    if (character == filler) {
-      return alternateFiller;
-    }
-
-    return filler;
-  }
-
-  // ---------------------------------------------------------
-  // PLAYFAIR KURALLARI
-  // ---------------------------------------------------------
-
-  String _transformPair(String first, String second, {required bool decrypt}) {
-    final firstPosition = _keyGenerator.positionOf(key, first);
-
-    final secondPosition = _keyGenerator.positionOf(key, second);
-
-    if (firstPosition == null || secondPosition == null) {
-      throw StateError('Karakter anahtar matrisinde bulunamadı.');
-    }
-
-    final firstRow = firstPosition.x;
-    final firstColumn = firstPosition.y;
-
-    final secondRow = secondPosition.x;
-    final secondColumn = secondPosition.y;
-
-    // Şifrelemede +1
-    // Şifre çözmede -1
-    final shift = decrypt ? -1 : 1;
-
-    // 1) Aynı satır
-    if (firstRow == secondRow) {
-      final newFirstColumn = (firstColumn + shift + kGridSize) % kGridSize;
-
-      final newSecondColumn = (secondColumn + shift + kGridSize) % kGridSize;
-
-      return key[firstRow][newFirstColumn] + key[secondRow][newSecondColumn];
-    }
-
-    // 2) Aynı sütun
-    if (firstColumn == secondColumn) {
-      final newFirstRow = (firstRow + shift + kGridSize) % kGridSize;
-
-      final newSecondRow = (secondRow + shift + kGridSize) % kGridSize;
-
-      return key[newFirstRow][firstColumn] + key[newSecondRow][secondColumn];
-    }
-
-=======
   // ---------------------------------------------------------
   // KAÇIŞ (ESCAPE) İŞLEMLERİ
   // ---------------------------------------------------------
@@ -237,7 +163,9 @@ class PlayfairCipher {
         index++;
       } else if (char == escapeChar) {
         if (index + 1 >= text.length) {
-          throw ArgumentError('Şifreli metin yarım bir kaçış dizisiyle bitiyor.');
+          throw ArgumentError(
+            'Şifreli metin yarım bir kaçış dizisiyle bitiyor.',
+          );
         }
 
         final code = text[index + 1];
@@ -289,7 +217,8 @@ class PlayfairCipher {
 
       final newSecondColumn = (secondColumn + shift + kGridSize) % kGridSize;
 
-      return key[firstRow][newFirstColumn] + key[secondRow][newSecondColumn]; //String concatenation yapılır
+      return key[firstRow][newFirstColumn] +
+          key[secondRow][newSecondColumn]; //String concatenation yapılır
     }
 
     // 2) Aynı sütun
@@ -301,7 +230,6 @@ class PlayfairCipher {
       return key[newFirstRow][firstColumn] + key[newSecondRow][secondColumn];
     }
 
->>>>>>> origin/main
     // 3) Dikdörtgen
     return key[firstRow][secondColumn] + key[secondRow][firstColumn];
   }
