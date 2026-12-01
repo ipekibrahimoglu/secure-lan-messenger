@@ -1,64 +1,97 @@
+import 'dart:async';
+
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-import 'chat_transport.dart';
+import '../protocol/chat_connection.dart';
+import '../protocol/message.dart';
 
-/// WebSocket istemcisi. Hem masaüstünde hem tarayıcıda çalışır (dart:io gerektirmez).
-class ChatClient implements ChatTransport {
-  ChatClient({this.onConnectionChanged});
-
-  /// Bağlantı açıldığında (1) ya da kapandığında (0) çağrılır.
-  final void Function(int connectionCount)? onConnectionChanged;
+/// [ChatConnection] arayüzünün gerçek WebSocket uygulaması.
+///
+/// dart:io gerektirmez; masaüstünde, mobilde ve tarayıcıda çalışır.
+class WsChatConnection implements ChatConnection {
+  final StreamController<ChatMessage> _messages =
+      StreamController<ChatMessage>.broadcast();
+  final StreamController<bool> _connectionChanges =
+      StreamController<bool>.broadcast();
 
   WebSocketChannel? _channel;
+  StreamSubscription<dynamic>? _subscription;
   bool _connected = false;
+  String? _username;
+
+  @override
+  Stream<ChatMessage> get messages => _messages.stream;
+
+  @override
+  Stream<bool> get connectionChanges => _connectionChanges.stream;
 
   @override
   bool get isConnected => _connected;
 
-  /// Sunucudaki /ws adresine bağlanır.
+  @override
+  String? get username => _username;
+
+  @override
   Future<void> connect({
     required String host,
-    required int port,
-    required void Function(String message) onMessage,
+    required String username,
+    int port = kChatPort,
   }) async {
-    final channel = WebSocketChannel.connect(Uri.parse('ws://$host:$port/ws'));
+    if (_channel != null) {
+      throw StateError('Bağlantı zaten açık.');
+    }
+
+    final uri = Uri(scheme: 'ws', host: host, port: port, path: kChatPath);
+    final channel = WebSocketChannel.connect(uri);
+    // Sunucuya ulaşılamazsa hata buradan fırlar.
     await channel.ready;
 
     _channel = channel;
+    _username = username;
     _connected = true;
-    onConnectionChanged?.call(1);
+    _connectionChanges.add(true);
 
-    channel.stream.listen(
+    _subscription = channel.stream.listen(
       (dynamic data) {
-        if (data is String) onMessage(data);
+        if (data is! String) return;
+        try {
+          _messages.add(ChatMessage.decode(data));
+        } on FormatException {
+          // Okunamayan mesajı yok say.
+        }
       },
       onDone: _handleClosed,
       onError: (Object error) => _handleClosed(),
       cancelOnError: true,
     );
+
+    channel.sink.add(ChatMessage.join(username).encode());
   }
 
   void _handleClosed() {
+    _channel = null;
+    _subscription = null;
     if (!_connected) return;
 
     _connected = false;
-    onConnectionChanged?.call(0);
+    _connectionChanges.add(false);
   }
 
   @override
-  void sendMessage(String message) {
+  void send(ChatMessage message) {
     final channel = _channel;
     if (channel == null || !_connected) {
       throw StateError('Bağlantı kurulmadan mesaj gönderilemez.');
     }
-
-    channel.sink.add(message);
+    channel.sink.add(message.encode());
   }
 
   @override
   Future<void> close() async {
-    _connected = false;
-    await _channel?.sink.close();
-    _channel = null;
+    final channel = _channel;
+    final subscription = _subscription;
+    _handleClosed();
+    await subscription?.cancel();
+    await channel?.sink.close();
   }
 }
