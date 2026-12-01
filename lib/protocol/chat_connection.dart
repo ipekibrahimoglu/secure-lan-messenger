@@ -2,10 +2,10 @@ import 'message.dart';
 
 /// Ekranların sunucuyla konuştuğu ortak bağlantı arayüzü.
 ///
-/// Bu dosya iki geliştiricinin ORTAK sözleşmesidir.
-/// - Kişi A bunu gerçek WebSocket istemcisiyle uygular (lib/network/ws_client.dart).
-/// - Kişi B ekranları bu arayüze göre yazar ve geliştirme sırasında
-///   sahte bir uygulamayla (lib/network/fake_connection.dart) dener.
+/// Sunucu katmanı ile ekranlar arasındaki sözleşmedir; değişiklik iki tarafı da etkiler.
+/// - Gerçek uygulaması WebSocket istemcisidir (lib/network/ws_client.dart).
+/// - Ekranlar yalnızca bu arayüzü kullanır; geliştirme ve testlerde sahte
+///   uygulama (lib/network/fake_connection.dart) verilir.
 ///
 /// Sunucu olan cihaz da sohbete bu arayüzle katılır: sunucuyu başlatır ve
 /// kendi kendine `127.0.0.1` üzerinden istemci olarak bağlanır. Böylece
