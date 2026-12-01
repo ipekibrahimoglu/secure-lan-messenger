@@ -2,8 +2,8 @@ import 'dart:convert';
 
 /// Sunucu ve istemcinin birlikte kullandığı mesaj biçimi (protokol).
 ///
-/// Bu dosya iki geliştiricinin ORTAK sözleşmesidir: değiştirmeden önce
-/// iki taraf da onay vermelidir. Kurallar docs/PROTOKOL.md dosyasında özetlenir.
+/// Sunucu ve ekranlar bu biçime göre yazılır; bir alanı değiştirmek iki tarafı da
+/// etkiler. Kurallar docs/PROTOKOL.md dosyasında özetlenir.
 ///
 /// Her WebSocket metin çerçevesi tek bir JSON nesnesidir:
 /// `{"type": "...", "from": "...", "to": "...", "body": "...", "ts": 0, "users": [...]}`
@@ -26,10 +26,10 @@ enum MessageType {
   /// Sunucu -> herkes. Çevrimiçi kullanıcı listesi; her katılma/ayrılmada yeniden gönderilir.
   users,
 
-  /// İstemci -> sunucu -> diğer herkes. Oda mesajı; `body` oda parolasıyla şifrelidir.
+  /// İstemci -> sunucu -> diğer herkes. Oda mesajı; `body` ortak Playfair anahtarıyla (TRAKYA) şifrelidir.
   room,
 
-  /// İstemci -> sunucu -> yalnızca `to`. Özel mesaj; `body` iki kişinin ortak parolasıyla şifrelidir.
+  /// İstemci -> sunucu -> yalnızca `to`. Özel mesaj; `body` aynı ortak anahtarla şifrelidir.
   dm,
 
   /// Sunucu -> tek istemci. Hata bildirimi; `body` hata kodudur (bkz. [ErrorCode]).
