@@ -9,15 +9,19 @@ import '../network/network_config.dart';
 
 // Ekranda gösterilen tek bir mesaj (gönderilen ya da alınan).
 class _ChatEntry {
-  const _ChatEntry({
+  _ChatEntry({
     required this.mine,
     required this.encrypted,
     required this.plain,
+    required this.showPlain,
   });
 
   final bool mine;
   final String encrypted;
   final String plain;
+
+  // true: düz metin görünür, false: yalnızca şifreli görünür.
+  bool showPlain;
 }
 
 class ChatScreen extends StatefulWidget {
@@ -115,7 +119,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (!mounted) return;
     setState(() {
-      _entries.add(_ChatEntry(mine: false, encrypted: encrypted, plain: plain));
+      _entries.add(
+        _ChatEntry(mine: false, encrypted: encrypted, plain: plain, showPlain: false),
+      );
     });
   }
 
@@ -134,7 +140,9 @@ class _ChatScreenState extends State<ChatScreen> {
       _transport?.sendMessage(encrypted);
 
       setState(() {
-        _entries.add(_ChatEntry(mine: true, encrypted: encrypted, plain: text));
+        _entries.add(
+          _ChatEntry(mine: true, encrypted: encrypted, plain: text, showPlain: true),
+        );
         _controller.clear();
       });
     } catch (error) {
@@ -167,13 +175,22 @@ class _ChatScreenState extends State<ChatScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            SelectableText(entry.plain),
-            const SizedBox(height: 6),
             SelectableText(
-              'Şifreli: ${entry.encrypted}',
-              style: TextStyle(
-                fontSize: 12,
-                color: theme.colorScheme.onSurfaceVariant,
+              entry.showPlain ? entry.plain : entry.encrypted,
+              style: entry.showPlain
+                  ? null
+                  : TextStyle(
+                      fontSize: 12,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => setState(() => entry.showPlain = !entry.showPlain),
+                icon: Icon(entry.showPlain ? Icons.lock : Icons.lock_open, size: 18),
+                label: Text(entry.showPlain ? 'Tekrar şifrele' : 'Çöz'),
               ),
             ),
           ],
