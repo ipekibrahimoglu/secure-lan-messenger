@@ -1,109 +1,236 @@
 import 'dart:io';
 
-import 'chat_transport.dart';
-import 'network_config.dart';
+import '../protocol/message.dart';
 
-/// WebSocket sunucusu. Hem web arayüzünü dosya olarak sunar hem de
-/// /ws yolunda gelen istemcileri kabul edip mesajları aktarır.
+/// Çok kullanıcılı WebSocket sohbet sunucusu.
 ///
-/// Yalnızca masaüstü (dart:io) ortamında derlenir; web için ws_server_stub.dart kullanılır.
-class ChatHost implements ChatTransport {
-  ChatHost({this.onConnectionChanged});
+/// - [kChatPath] yolunda gelen istemcileri kabul eder. İstemcinin İLK mesajı
+///   `join` olmalıdır; ad geçersizse ya da alınmışsa `error` gönderilip
+///   bağlantı kapatılır.
+/// - `room` mesajını gönderen hariç herkese, `dm` mesajını yalnızca `to`
+///   kişisine iletir. Gelen mesajın `from` alanı kayıtlı adla değiştirilir.
+/// - Biri katılınca herkese `users`, ayrılınca `leave` ve `users` gönderir.
+/// - [webRoot] verilirse o klasördeki web derlemesini HTTP ile sunar.
+///
+/// Sunucu olan cihaz sohbete katılmak için kendi kendine `127.0.0.1`
+/// üzerinden istemci olarak bağlanır (bkz. ChatConnection).
+///
+/// Yalnızca dart:io olan ortamlarda derlenir; web için ws_server_stub.dart kullanılır.
+class ChatServer {
+  ChatServer({this.onLog});
 
-  /// Bağlı istemci sayısı değiştiğinde çağrılır.
-  final void Function(int connectionCount)? onConnectionChanged;
+  /// Sunucu olaylarını (bağlandı, ayrıldı, reddedildi) bildirmek için.
+  final void Function(String line)? onLog;
 
   HttpServer? _server;
-  final List<WebSocket> _clients = [];
+  bool _closing = false;
 
+  /// Kullanıcı adı -> bağlantı. Katılma sırası korunur.
+  final Map<String, WebSocket> _users = {};
+
+  /// Bağlanmış ama henüz `join` göndermemiş soketler.
+  final Set<WebSocket> _pending = {};
+
+  /// Sunucunun gerçekten dinlediği port. `port: 0` ile başlatılan testlerde
+  /// işletim sisteminin seçtiği portu öğrenmek için kullanılır.
   int? get boundPort => _server?.port;
 
-  @override
-  bool get isConnected => _clients.isNotEmpty;
+  bool get isRunning => _server != null;
 
-  /// Sunucuyu başlatır. [webRoot] verilirse, o klasördeki web derlemesi sunulur.
+  /// Şu an çevrimiçi olan kullanıcılar (katılma sırasıyla).
+  List<String> get onlineUsers => List.unmodifiable(_users.keys);
+
+  /// Sunucuyu başlatır. [address] verilmezse tüm ağ arayüzlerinde dinler.
   Future<void> start({
-    required int port,
-    required void Function(String message) onMessage,
+    int port = kChatPort,
     String? webRoot,
+    InternetAddress? address,
   }) async {
-    _server = await HttpServer.bind(InternetAddress.anyIPv4, port);
-    print('Sunucu başlatıldı: ${InternetAddress.anyIPv4.address}:$port');
+    if (_server != null) {
+      throw StateError('Sunucu zaten çalışıyor.');
+    }
 
-    _server!.listen((HttpRequest request) async {
-      print('Gelen istek: ${request.method} ${request.uri}');
-      if (request.uri.path == '/ws' &&
-          WebSocketTransformer.isUpgradeRequest(request)) {
-        await _acceptClient(request, onMessage);
-      } else if (webRoot != null) {
-        await _serveFile(request, webRoot);
-      } else {
-        request.response.statusCode = HttpStatus.notFound;
-        await request.response.close();
+    _closing = false;
+    final server = await HttpServer.bind(
+      address ?? InternetAddress.anyIPv4,
+      port,
+    );
+    _server = server;
+    _log('Sunucu başlatıldı: ${server.address.address}:${server.port}');
+
+    server.listen((HttpRequest request) async {
+      try {
+        await _handleRequest(request, webRoot);
+      } catch (error) {
+        _log('İstek işlenemedi: $error');
       }
     });
   }
 
-  Future<void> _acceptClient(
-    HttpRequest request,
-    void Function(String message) onMessage,
-  ) async {
-    // Sınır dolduysa bağlantıyı kabul etmeden reddet.
-    if (_clients.length >= kMaxClients) {
-      print('Bağlantı reddedildi (en fazla $kMaxClients istemci).');
-      request.response.statusCode = HttpStatus.serviceUnavailable;
-      await request.response.close();
+  Future<void> _handleRequest(HttpRequest request, String? webRoot) async {
+    if (request.uri.path == kChatPath) {
+      if (!WebSocketTransformer.isUpgradeRequest(request)) {
+        request.response.statusCode = HttpStatus.badRequest;
+        await request.response.close();
+        return;
+      }
+      final socket = await WebSocketTransformer.upgrade(request);
+      _accept(socket, request.connectionInfo?.remoteAddress.address);
       return;
     }
 
-    final socket = await WebSocketTransformer.upgrade(request);
-    _clients.add(socket);
-    onConnectionChanged?.call(_clients.length);
-    print('İstemci bağlandı: ${request.connectionInfo?.remoteAddress.address}');
+    if (webRoot != null) {
+      await _serveFile(request, webRoot);
+      return;
+    }
+
+    request.response.statusCode = HttpStatus.notFound;
+    await request.response.close();
+  }
+
+  void _accept(WebSocket socket, String? remoteAddress) {
+    if (_closing) {
+      socket.close();
+      return;
+    }
+
+    _pending.add(socket);
+    _log('Yeni bağlantı: ${remoteAddress ?? '?'}');
+
+    // Bu bağlantıya kayıtlı kullanıcı adı; join kabul edilene kadar null.
+    String? name;
 
     socket.listen(
       (dynamic data) {
-        if (data is! String) return;
-        onMessage(data);
-        _relayFrom(socket, data);
+        if (data is! String) {
+          _handleBadMessage(socket, joined: name != null);
+          return;
+        }
+
+        final ChatMessage message;
+        try {
+          message = ChatMessage.decode(data);
+        } on FormatException {
+          _handleBadMessage(socket, joined: name != null);
+          return;
+        }
+
+        final current = name;
+        if (current == null) {
+          name = _handleJoin(socket, message);
+        } else {
+          _route(current, socket, message);
+        }
       },
-      onDone: () => _remove(socket),
+      onDone: () => _drop(socket, name),
       onError: (Object error) {
-        print('Bağlantı hatası: $error');
-        _remove(socket);
+        _log('Bağlantı hatası: $error');
+        _drop(socket, name);
       },
       cancelOnError: true,
     );
   }
 
-  // Bir istemciden gelen mesajı, gönderen hariç diğer istemcilere iletir.
-  void _relayFrom(WebSocket sender, String message) {
-    for (final socket in List<WebSocket>.of(_clients)) {
-      if (socket != sender) {
-        socket.add(message);
-      }
+  /// İlk mesajı işler. Kabul edilirse kayıtlı adı, edilmezse null döner.
+  String? _handleJoin(WebSocket socket, ChatMessage message) {
+    if (message.type != MessageType.join) {
+      _reject(socket, ErrorCode.notJoined);
+      return null;
+    }
+
+    final name = message.from;
+    final invalid = validateUsername(name);
+    if (invalid != null) {
+      _reject(socket, invalid);
+      return null;
+    }
+    if (_users.containsKey(name)) {
+      _reject(socket, ErrorCode.nameTaken);
+      return null;
+    }
+
+    _pending.remove(socket);
+    _users[name] = socket;
+    _log('Katıldı: $name (${_users.length} kişi)');
+    _broadcast(ChatMessage.userList(onlineUsers));
+    return name;
+  }
+
+  /// Katılmış bir kullanıcıdan gelen mesajı yönlendirir.
+  void _route(String sender, WebSocket socket, ChatMessage message) {
+    // Başkası adına mesaj gönderilemesin: from her zaman kayıtlı ad.
+    final outgoing = message.copyWith(from: sender);
+
+    switch (message.type) {
+      case MessageType.room:
+        _broadcast(outgoing, except: socket);
+      case MessageType.dm:
+        final recipient = _users[message.to];
+        if (recipient == null) {
+          _send(socket, ChatMessage.error(ErrorCode.unknownRecipient, to: sender));
+        } else {
+          _send(recipient, outgoing);
+        }
+      case MessageType.join:
+      case MessageType.leave:
+      case MessageType.users:
+      case MessageType.error:
+        // Bu türleri yalnızca sunucu gönderir (join de yalnızca bir kez).
+        _send(socket, ChatMessage.error(ErrorCode.badMessage, to: sender));
     }
   }
 
-  void _remove(WebSocket socket) {
-    if (!_clients.remove(socket)) return;
+  void _handleBadMessage(WebSocket socket, {required bool joined}) {
+    if (joined) {
+      // Katılmış kullanıcıyı tek bozuk mesaj yüzünden atmıyoruz.
+      _send(socket, ChatMessage.error(ErrorCode.badMessage));
+    } else {
+      _reject(socket, ErrorCode.badMessage);
+    }
+  }
 
+  /// Hata gönderir ve bağlantıyı kapatır (join aşamasındaki hatalar için).
+  void _reject(WebSocket socket, String code) {
+    _log('Bağlantı reddedildi: $code');
+    _pending.remove(socket);
+    _send(socket, ChatMessage.error(code));
+    socket.close(WebSocketStatus.policyViolation, code);
+  }
+
+  /// Bağlantı kapandığında temizlik yapar ve diğerlerine haber verir.
+  void _drop(WebSocket socket, String? name) {
+    _pending.remove(socket);
     socket.close();
-    onConnectionChanged?.call(_clients.length);
-    print('İstemci ayrıldı.');
+
+    if (name == null || !identical(_users[name], socket)) return;
+
+    _users.remove(name);
+    _log('Ayrıldı: $name (${_users.length} kişi)');
+    if (_closing) return;
+
+    _broadcast(ChatMessage.leave(name));
+    _broadcast(ChatMessage.userList(onlineUsers));
   }
 
-  // Bağlı tüm istemcilere mesaj gönderir (sunucunun kendi mesajları).
-  @override
-  void sendMessage(String message) {
-    if (_clients.isEmpty) {
-      throw StateError('Bağlantı kurulmadan mesaj gönderilemez.');
-    }
-
-    for (final socket in List<WebSocket>.of(_clients)) {
-      socket.add(message);
+  void _broadcast(ChatMessage message, {WebSocket? except}) {
+    final encoded = message.encode();
+    for (final socket in List<WebSocket>.of(_users.values)) {
+      if (!identical(socket, except)) _sendRaw(socket, encoded);
     }
   }
+
+  void _send(WebSocket socket, ChatMessage message) =>
+      _sendRaw(socket, message.encode());
+
+  void _sendRaw(WebSocket socket, String data) {
+    try {
+      socket.add(data);
+    } catch (_) {
+      // Soket bu arada kapanmış olabilir; onDone temizliği yapacak.
+    }
+  }
+
+  void _log(String line) => onLog?.call(line);
 
   // Web derlemesindeki dosyaları (html, js, css vb.) HTTP ile sunar.
   Future<void> _serveFile(HttpRequest request, String webRoot) async {
@@ -139,15 +266,18 @@ class ChatHost implements ChatTransport {
     return 'application/octet-stream';
   }
 
-  @override
+  /// Tüm bağlantıları ve sunucuyu kapatır.
   Future<void> close() async {
-    for (final socket in List<WebSocket>.of(_clients)) {
-      await socket.close();
+    _closing = true;
+    final sockets = [..._users.values, ..._pending];
+    _users.clear();
+    _pending.clear();
+    for (final socket in sockets) {
+      await socket.close(WebSocketStatus.goingAway);
     }
-    _clients.clear();
 
-    await _server?.close();
+    await _server?.close(force: true);
     _server = null;
-    print('Sunucu kapatıldı.');
+    _log('Sunucu kapatıldı.');
   }
 }
