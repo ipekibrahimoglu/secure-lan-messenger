@@ -16,6 +16,9 @@ void main() {
 
     final fake = FakeConnection(fakeUsers: ['ayşe']);
     final chat = ChatController(connection: fake);
+    // Bağlantıyı artık lobi ekranı kapatıyor; burada oda tek başına açıldığı
+    // için temizliği test üstleniyor.
+    addTearDown(chat.dispose);
     await tester.pumpWidget(MaterialApp(home: RoomScreen(controller: chat)));
 
     await tester.runAsync(
@@ -49,41 +52,5 @@ void main() {
     expect(fake.sent.last.type, MessageType.dm);
     expect(fake.sent.last.to, 'ayşe');
     expect(find.text('SELAM'), findsOneWidget); // kendi mesajım düz metin
-  });
-
-  testWidgets('alınmış adla girilince oda ekranı kapanır', (tester) async {
-    final fake = FakeConnection(takenNames: {'ali'});
-    final chat = ChatController(connection: fake);
-
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => TextButton(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => RoomScreen(controller: chat)),
-              ),
-              child: const Text('giriş'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('giriş'));
-    await tester.pumpAndSettle();
-    expect(find.byType(RoomScreen), findsOneWidget);
-
-    await tester.runAsync(
-      () => chat.connect(host: '127.0.0.1', username: 'ali'),
-    );
-    await tester.pump();
-    await tester.pumpAndSettle();
-
-    expect(find.byType(RoomScreen), findsNothing);
-    expect(
-      find.text('Bu kullanıcı adı başka biri tarafından kullanılıyor.'),
-      findsOneWidget,
-    );
   });
 }

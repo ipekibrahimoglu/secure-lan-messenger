@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../protocol/message.dart';
@@ -17,6 +19,47 @@ String errorText(String code) => switch (code) {
 /// Kullanıcı adı hatası mı? (Bu hatalarda sunucu bağlantıyı kapatır, girişe dönülür.)
 bool isNameError(String code) =>
     code == ErrorCode.nameTaken || code == ErrorCode.invalidName;
+
+/// Sunucuya bağlanılamadığında gösterilecek anlaşılır metin.
+///
+/// Ham istisna metni (`WebSocketChannelException: ...`) kullanıcıya gösterilmez;
+/// çağıran taraf onu [debugPrint] ile konsola yazar.
+String connectionErrorText(Object error) {
+  final detail = error.toString().toLowerCase();
+
+  if (error is TimeoutException || detail.contains('timed out')) {
+    return 'Sunucu yanıt vermedi. Aynı ağda olduğunuzdan ve IP adresinin doğru '
+        'olduğundan emin olun.';
+  }
+
+  if (detail.contains('failed host lookup') ||
+      detail.contains('no such host') ||
+      detail.contains('invalid argument')) {
+    return 'Sunucu adresi geçersiz. IP adresini kontrol edin '
+        '(örnek: 192.168.1.20).';
+  }
+
+  return 'Sunucuya ulaşılamadı. Sunucunun açık olduğundan, IP adresinin doğru '
+      'olduğundan ve aynı ağda olduğunuzdan emin olun.';
+}
+
+/// "Sunucu ol" seçiliyken sunucu başlatılamadığında gösterilecek metin.
+String serverStartErrorText(Object error) {
+  final detail = error.toString().toLowerCase();
+
+  // Portu başka bir süreç tutuyor (Windows 10048, Linux 98, macOS 48).
+  if (detail.contains('already in use') ||
+      detail.contains('only one usage') ||
+      detail.contains('10048') ||
+      detail.contains('errno = 98') ||
+      detail.contains('errno = 48')) {
+    return 'Port $kChatPort zaten kullanılıyor. Uygulamanın açık başka bir '
+        'kopyası varsa kapatıp tekrar deneyin.';
+  }
+
+  return 'Sunucu başlatılamadı. Güvenlik duvarı $kChatPort portunu engelliyor '
+      'olabilir.';
+}
 
 /// Mesaj listesi: en yeni mesaj altta, liste kendiliğinden aşağıda kalır.
 class MessageList extends StatelessWidget {

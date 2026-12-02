@@ -5,7 +5,7 @@ import '../protocol/chat_connection.dart';
 import '../protocol/message.dart';
 import 'chat_controller.dart';
 import 'chat_widgets.dart';
-import 'room_screen.dart';
+import 'lobby_screen.dart';
 
 /// Giriş ekranı: kullanıcı adı ve sunucu adresi alınır, odaya bağlanılır.
 ///
@@ -55,14 +55,25 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _busy = true);
     final controller = ChatController(connection: widget.createConnection());
 
+    // Hata mesajını doğru seçebilmek için hangi adımda olduğumuzu izliyoruz.
+    var startingServer = _isHost;
+
     try {
       if (_isHost) await widget.startServer!();
+      startingServer = false;
       await controller.connect(host: host, username: username);
     } catch (error) {
       controller.dispose();
+      // Ham istisna kullanıcıya değil, geliştiriciye.
+      debugPrint('Bağlantı hatası: $error');
       if (!mounted) return;
       setState(() => _busy = false);
-      _showMessage('Bağlanılamadı: $error');
+      _showMessage(
+        startingServer
+            ? serverStartErrorText(error)
+            : connectionErrorText(error),
+        duration: const Duration(seconds: 6),
+      );
       return;
     }
 
@@ -72,16 +83,20 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() => _busy = false);
 
-    // Oda ekranı kapanınca (çıkış ya da ad hatası) bu ekrana geri dönülür.
+    // Lobi kapanınca (çıkış ya da ad hatası) bu ekrana geri dönülür.
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => RoomScreen(controller: controller)),
+      MaterialPageRoute(builder: (_) => LobbyScreen(controller: controller)),
     );
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+  void _showMessage(String message, {Duration? duration}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: duration ?? const Duration(seconds: 4),
+      ),
+    );
   }
 
   @override
