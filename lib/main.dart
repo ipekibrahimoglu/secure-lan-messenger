@@ -16,7 +16,9 @@ ChatConnection createConnection() => WsChatConnection();
 final ChatServer _server = ChatServer();
 
 Future<void> startServer() async {
-  if (!_server.isRunning) await _server.start();
+  // webRoot verilince sunucu, /ws dışındaki isteklere build/web klasöründeki
+  // web derlemesini sunar; böylece aynı ağdaki cihazlar tarayıcıdan katılabilir.
+  if (!_server.isRunning) await _server.start(webRoot: 'build/web');
 }
 
 class MyApp extends StatelessWidget {
