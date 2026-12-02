@@ -62,6 +62,7 @@ class ChatController extends ChangeNotifier {
   final List<ChatEntry> _room = [];
   final Map<String, List<ChatEntry>> _dms = {};
   final Map<String, int> _unread = {};
+  int _roomUnread = 0;
   String? _lastError;
 
   bool get isConnected => _connected;
@@ -75,6 +76,12 @@ class ChatController extends ChangeNotifier {
   List<ChatEntry> dmEntries(String peer) =>
       List.unmodifiable(_dms[peer] ?? const []);
   int unreadCount(String peer) => _unread[peer] ?? 0;
+
+  /// Oda ekranı kapalıyken biriken okunmamış oda mesajı sayısı.
+  int get roomUnread => _roomUnread;
+
+  /// Özel sohbet geçmişi olan kişiler (odadan ayrılmış olsalar bile).
+  List<String> get dmPeers => _dms.keys.toList(growable: false);
 
   /// Sunucudan gelen son hata kodu (bkz. [ErrorCode]). Ekran gösterdikten sonra [clearError] çağırır.
   String? get lastError => _lastError;
@@ -109,6 +116,13 @@ class ChatController extends ChangeNotifier {
     if (_unread.remove(peer) != null) notifyListeners();
   }
 
+  /// Oda ekranı açıldığında okunmamış oda sayısını sıfırlar.
+  void markRoomRead() {
+    if (_roomUnread == 0) return;
+    _roomUnread = 0;
+    notifyListeners();
+  }
+
   void _onMessage(ChatMessage message) {
     switch (message.type) {
       case MessageType.users:
@@ -117,6 +131,7 @@ class ChatController extends ChangeNotifier {
         _users = _users.where((u) => u != message.from).toList();
       case MessageType.room:
         _room.add(_incoming(message));
+        _roomUnread++;
       case MessageType.dm:
         _dms.putIfAbsent(message.from, () => []).add(_incoming(message));
         _unread[message.from] = unreadCount(message.from) + 1;

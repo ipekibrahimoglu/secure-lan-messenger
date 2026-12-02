@@ -10,7 +10,10 @@ import 'dm_screen.dart';
 ///
 /// Geniş ekranda liste sağda sabit durur; dar ekranda (telefon, küçük pencere)
 /// sağ üstteki düğmeyle açılan yan menüdedir. Bir kullanıcıya dokununca o
-/// kişiyle özel sohbet açılır. Bu ekran kapanınca bağlantı da kapanır.
+/// kişiyle özel sohbet açılır.
+///
+/// Bağlantının sahibi lobi ekranıdır (bkz. LobbyScreen); bu ekran kapanınca
+/// bağlantı kapanmaz, lobiye dönülür.
 class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key, required this.controller});
 
@@ -23,34 +26,38 @@ class RoomScreen extends StatefulWidget {
 class _RoomScreenState extends State<RoomScreen> {
   ChatController get _chat => widget.controller;
 
-  // Ad hatasıyla girişe dönülürken ikinci kez pop yapılmasın.
-  bool _leaving = false;
-
   @override
   void initState() {
     super.initState();
     _chat.addListener(_onChatChanged);
+    _markReadLater();
   }
 
   // Sunucu hatalarını gösterir. Özel sohbet açıksa hatayı o ekran gösterir.
   void _onChatChanged() {
+    if (!mounted) return;
+    _markReadLater();
+
+    // Ad hataları lobi ekranında yönetilir; onlar bağlanır bağlanmaz gelir.
     final error = _chat.lastError;
-    if (error == null || !mounted || _leaving) return;
+    if (error == null || isNameError(error)) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
 
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(errorText(error))));
 
-    if (isNameError(error)) {
-      // Sunucu bağlantıyı kapattı; girişe dön (bu ekran kapanınca controller da kapanır).
-      _leaving = true;
-      Navigator.of(context).pop();
-    } else {
-      // Dinleyici içinden tekrar bildirim göndermemek için sonraya bırakılır.
-      scheduleMicrotask(() {
-        if (mounted) _chat.clearError();
-      });
-    }
+    // Dinleyici içinden tekrar bildirim göndermemek için sonraya bırakılır.
+    scheduleMicrotask(() {
+      if (mounted) _chat.clearError();
+    });
+  }
+
+  // Oda ekranı açıkken gelen mesajlar okunmuş sayılır.
+  void _markReadLater() {
+    if (_chat.roomUnread == 0) return;
+    scheduleMicrotask(() {
+      if (mounted) _chat.markRoomRead();
+    });
   }
 
   void _openDm(String peer, {bool fromDrawer = false}) {
@@ -64,8 +71,8 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   void dispose() {
+    // Bağlantıyı lobi ekranı kapatır; burada yalnızca dinleyici bırakılır.
     _chat.removeListener(_onChatChanged);
-    _chat.dispose();
     super.dispose();
   }
 
