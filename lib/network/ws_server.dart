@@ -245,6 +245,14 @@ class ChatServer {
     // Klasör dışına çıkan yolları (..) reddet.
     if (relative.contains('..') || !await file.exists()) {
       request.response.statusCode = HttpStatus.notFound;
+      // Web derlemesi hiç yoksa boş 404 yerine ne yapılacağını söyle.
+      if (!await Directory(webRoot).exists()) {
+        request.response.headers.contentType = ContentType.text;
+        request.response.write(
+          'Web arayüzü bulunamadı ($webRoot). Sunucu olan cihazda proje '
+          'klasöründe önce "flutter build web" komutunu çalıştırın.',
+        );
+      }
       await request.response.close();
       return;
     }
