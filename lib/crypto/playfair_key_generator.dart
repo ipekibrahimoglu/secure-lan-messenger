@@ -5,18 +5,42 @@ const int kGridSize = 6;
 
 /// Türkçe alfabedeki 29 harf (Q, W, X yok; Ç, Ğ, I, İ, Ö, Ş, Ü var).
 const List<String> turkishLetters = [
-  'A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'Ğ', 'H', 'I', 'İ', 'J', 'K', 'L',
-  'M', 'N', 'O', 'Ö', 'P', 'R', 'S', 'Ş', 'T', 'U', 'Ü', 'V', 'Y', 'Z',
+  'A',
+  'B',
+  'C',
+  'Ç',
+  'D',
+  'E',
+  'F',
+  'G',
+  'Ğ',
+  'H',
+  'I',
+  'İ',
+  'J',
+  'K',
+  'L',
+  'M',
+  'N',
+  'O',
+  'Ö',
+  'P',
+  'R',
+  'S',
+  'Ş',
+  'T',
+  'U',
+  'Ü',
+  'V',
+  'Y',
+  'Z',
 ];
 
 /// Anahtar karesine eklenen 7 ekstra noktalama karakteri: boşluk, nokta, virgül, ünlem, soru işareti, iki nokta üst üste, noktalı virgül.
 const List<String> extraPunctuation = [' ', '.', ',', '!', '?', ':', ';'];
 
 /// Playfair şifrelemesinde kullanılan tam karakter kümesi: 29 Türkçe harf + 7 noktalama karakteri = 36 karakter (6x6 ızgarayı tam doldurur).
-final List<String> playfairAlphabet = [
-  ...turkishLetters,
-  ...extraPunctuation,
-];
+final List<String> playfairAlphabet = [...turkishLetters, ...extraPunctuation];
 
 /// Playfair şifreleme/şifre çözme için rastlantısal 6x6 secret key karesi (key square) üreten, her karakterin ızgarada tam bir kez bulunduğu bir permütasyon üreten sınıf.
 // tekrarlanabilir sabit sayılar da verilebilir, Random.secure() ile farklı da üretilebilir
@@ -25,7 +49,7 @@ class PlayfairKeyGenerator {
 
   final Random _random;
 
-  /// [playfairAlphabet] içindeki 36 karakteri rastgele karıştırıp 6x6'lık bir secret key karesi (List<List<String>>) olarak döndürür.
+  /// [playfairAlphabet] içindeki 36 karakteri rastgele karıştırıp 6x6'lık bir secret key karesi ('List<List<String>>') olarak döndürür.
   List<List<String>> generateKey() {
     final shuffled = List<String>.from(playfairAlphabet)..shuffle(_random);
 
@@ -47,7 +71,9 @@ class PlayfairKeyGenerator {
 
     final expected = Set<String>.from(playfairAlphabet);
     final actual = Set<String>.from(flattened);
-    return flattened.length == actual.length && expected.length == actual.length && expected.containsAll(actual);
+    return flattened.length == actual.length &&
+        expected.length == actual.length &&
+        expected.containsAll(actual);
   }
 
   /// Verilen karakterin anahtar karesindeki (satır, sütun) konumunu döndürür, karakter karede bulunamazsa `null` döner.
@@ -56,7 +82,7 @@ class PlayfairKeyGenerator {
     for (var row = 0; row < grid.length; row++) {
       for (var col = 0; col < grid[row].length; col++) {
         if (grid[row][col] == upper) {
-          return Point<int>(row, col);// Point<> dart:math'e ait bir yapı
+          return Point<int>(row, col); // Point<> dart:math'e ait bir yapı
         }
       }
     }

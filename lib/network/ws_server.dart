@@ -167,7 +167,10 @@ class ChatServer {
       case MessageType.dm:
         final recipient = _users[message.to];
         if (recipient == null) {
-          _send(socket, ChatMessage.error(ErrorCode.unknownRecipient, to: sender));
+          _send(
+            socket,
+            ChatMessage.error(ErrorCode.unknownRecipient, to: sender),
+          );
         } else {
           _send(recipient, outgoing);
         }
@@ -279,5 +282,22 @@ class ChatServer {
     await _server?.close(force: true);
     _server = null;
     _log('Sunucu kapatıldı.');
+  }
+}
+
+/// Bu cihazın yerel ağdaki IPv4 adresleri (127.0.0.1 hariç). Sunucu olan
+/// cihaz, diğerlerinin bağlanacağı adresi ekranda göstermek için kullanır.
+Future<List<String>> localIpAddresses() async {
+  try {
+    final interfaces = await NetworkInterface.list(
+      type: InternetAddressType.IPv4,
+      includeLoopback: false,
+    );
+    return [
+      for (final interface in interfaces)
+        for (final address in interface.addresses) address.address,
+    ];
+  } catch (_) {
+    return const [];
   }
 }

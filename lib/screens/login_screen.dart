@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import '../network/chat_host.dart' show localIpAddresses;
 import '../protocol/chat_connection.dart';
 import '../protocol/message.dart';
 import 'chat_controller.dart';
@@ -35,7 +36,18 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isHost = false;
   bool _busy = false;
 
+  // "Sunucu ol" açılınca bu cihazın IP adresleri burada tutulur.
+  List<String>? _myAddresses;
+
   bool get _canHost => !kIsWeb && widget.startServer != null;
+
+  Future<void> _setHost(bool value) async {
+    setState(() => _isHost = value);
+    if (!value || _myAddresses != null) return;
+
+    final addresses = await localIpAddresses();
+    if (mounted) setState(() => _myAddresses = addresses);
+  }
 
   Future<void> _join() async {
     final username = _usernameController.text.trim();
@@ -135,9 +147,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     'Açıksa bu cihaz sunucuyu başlatır; kapalıysa IP adresindeki sunucuya bağlanır.',
                   ),
                   value: _isHost,
-                  onChanged: _busy
-                      ? null
-                      : (value) => setState(() => _isHost = value),
+                  onChanged: _busy ? null : _setHost,
+                ),
+              if (_isHost && _myAddresses != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.wifi),
+                  title: Text(
+                    _myAddresses!.isEmpty
+                        ? 'Bu cihazın IP adresi bulunamadı.'
+                        : 'Bu cihazın IP adresi: ${_myAddresses!.join(', ')}',
+                  ),
+                  subtitle: const Text(
+                    'Diğer cihazlar "Sunucu IP Adresi" alanına bunu yazarak bağlanır.',
+                  ),
                 ),
               if (!_isHost) ...[
                 const SizedBox(height: 8),

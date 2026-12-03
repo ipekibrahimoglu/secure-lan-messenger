@@ -36,7 +36,7 @@ class PlayfairCipher {
     final text = _prepareText(plainText);
     final pairs = _createPairs(_escape(text));
 
-    final result = StringBuffer(); // Bellek performansını artırmak için metin parçalarını gereksiz String nesnesi üretmeden StringBuffer içinde toplar ve aralarına boşluk ekleyerek tek seferde birleştirir.
+    final result = StringBuffer(); // Bellek performansını artırmak için metin parçalarını gereksiz String nesnesi üretmeden StringBuffer içinde toplar ve aralarına boşluk koymadan tek seferde birleştirir.
 
     for (final pair in pairs) {
       result.write(_transformPair(pair[0], pair[1], decrypt: false));

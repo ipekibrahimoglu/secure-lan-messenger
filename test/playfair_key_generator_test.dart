@@ -26,14 +26,17 @@ void main() {
       }
     });
 
-    test('generated key contains every character of playfairAlphabet exactly once', () {
-      final generator = PlayfairKeyGenerator();
-      final key = generator.generateKey();
-      final flattened = key.expand((row) => row).toList();
+    test(
+      'generated key contains every character of playfairAlphabet exactly once',
+      () {
+        final generator = PlayfairKeyGenerator();
+        final key = generator.generateKey();
+        final flattened = key.expand((row) => row).toList();
 
-      expect(flattened.length, equals(playfairAlphabet.length));
-      expect(flattened.toSet(), equals(playfairAlphabet.toSet()));
-    });
+        expect(flattened.length, equals(playfairAlphabet.length));
+        expect(flattened.toSet(), equals(playfairAlphabet.toSet()));
+      },
+    );
 
     test('generated key passes isValidKey', () {
       final generator = PlayfairKeyGenerator();
@@ -146,7 +149,7 @@ void main() {
 
       final encrypted = sender.encrypt('MERHABA');
 
-      expect(receiver.decrypt(encrypted), startsWith('MERHABA'));
+      expect(receiver.decrypt(encrypted), equals('MERHABA'));
     });
   });
 }

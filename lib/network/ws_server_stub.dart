@@ -15,3 +15,6 @@ class ChatServer {
 
   Future<void> close() async {}
 }
+
+/// Tarayıcıda ağ arayüzleri okunamaz; boş liste döner.
+Future<List<String>> localIpAddresses() async => const [];
