@@ -49,7 +49,7 @@ class PlayfairKeyGenerator {
 
   final Random _random;
 
-  /// [playfairAlphabet] içindeki 36 karakteri rastgele karıştırıp 6x6'lık bir secret key karesi ('List<List<String>>') olarak döndürür.
+  /// [playfairAlphabet] içindeki 36 karakteri rastgele karıştırıp 6x6'lık bir secret key karesi (`List<List<String>>`) olarak döndürür.
   List<List<String>> generateKey() {
     final shuffled = List<String>.from(playfairAlphabet)..shuffle(_random);
 
